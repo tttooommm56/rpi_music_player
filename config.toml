@@ -1,0 +1,32 @@
+[paths]
+inbox = "/home/pi/inbox"
+music = "/home/pi/music"
+state_dir = "/home/pi/.local/state/musicplayer"   # état de lecture, statut de conversion
+
+[display]
+framebuffer = "/dev/fb1"
+width = 240
+height = 320
+rotation = 0          # 0, 90, 180, 270
+
+[touch]
+device = "auto"       # ou /dev/input/eventX
+swap_xy = false
+invert_x = false
+invert_y = false
+calibration = [0, 4095, 0, 4095]   # x_min, x_max, y_min, y_max (brut)
+min_pressure = 0                   # 0 = filtre de pression désactivé
+
+[buttons]
+k1 = 18               # numéros BCM (broches physiques 12, 16, 18)
+k2 = 23
+k3 = 24
+active_low = true     # appui = ligne au niveau bas (vérifié)
+long_press_s = 2.0
+
+[audio]
+default_volume = 60   # %
+volume_step = 10
+
+[log]
+level = "INFO"

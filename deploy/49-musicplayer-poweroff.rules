@@ -1,0 +1,9 @@
+// Autorise l'utilisateur « pi » à éteindre le Pi sans mot de passe (F12/F13).
+polkit.addRule(function(action, subject) {
+    if (subject.user == "pi" &&
+        (action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.power-off-ignore-inhibit")) {
+        return polkit.Result.YES;
+    }
+});
