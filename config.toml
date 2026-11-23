@@ -10,12 +10,11 @@ height = 320
 rotation = 0          # 0, 90, 180, 270
 
 [touch]
-device = "auto"       # ou /dev/input/eventX
+device = "auto"
 swap_xy = false
-invert_x = false
-invert_y = false
-calibration = [0, 4095, 0, 4095]   # x_min, x_max, y_min, y_max (brut)
-min_pressure = 0                   # 0 = filtre de pression désactivé
+invert_x = true
+invert_y = true
+calibration = [268, 3846, 129, 3652]   # x_min, x_max, y_min, y_max (brut)
 
 [buttons]
 k1 = 18               # numéros BCM (broches physiques 12, 16, 18)
