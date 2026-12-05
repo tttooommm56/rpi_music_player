@@ -19,8 +19,10 @@ class DeletionTests(UiTestCase):
         processed.mkdir(parents=True)
         self.csv = processed / "RMPlaylist_toto_20260101000000.csv"
         self.other_csv = processed / "RMPlaylist_bribri_20260101000000.csv"
+        self.m3u = processed / "toto.m3u"
+        self.other_m3u = processed / "bribri.m3u"
         self.pending_csv = self.inbox / "RMPlaylist_toto_20260202000000.csv"
-        for f in (self.csv, self.other_csv, self.pending_csv):
+        for f in (self.csv, self.other_csv, self.m3u, self.other_m3u, self.pending_csv):
             f.write_text("x")
 
     def test_delete_playlist_removes_folder_and_archived_csv_only(self):
@@ -28,7 +30,9 @@ class DeletionTests(UiTestCase):
         self.assertFalse((self.music / "toto").exists())
         self.assertTrue((self.music / "bribri").exists())
         self.assertFalse(self.csv.exists())
+        self.assertFalse(self.m3u.exists())
         self.assertTrue(self.other_csv.exists())
+        self.assertTrue(self.other_m3u.exists())
         self.assertTrue(self.pending_csv.exists())
 
     def test_finish_pending_deletions_resumes_marked_folders(self):

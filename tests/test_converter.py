@@ -12,7 +12,7 @@ from converter.inbox import (
 )
 from converter.service import CONVERTING, DONE, ERROR, IDLE, REJECTED, RETRY, SKIPPED, WAITING_NETWORK, Converter
 from converter.sync import compute_sync, load_manifest, remove_from_archive
-from converter.playlist_to_mp3 import Track
+from converter.playlist_to_mp3 import Track, read_tracks
 
 HEADER = "PlaylistName,MediaId,Title,Artists\n"
 IDS = ["AAAAAAAAAA1", "AAAAAAAAAA2", "AAAAAAAAAA3", "AAAAAAAAAA4"]
@@ -57,6 +57,44 @@ class InboxTests(unittest.TestCase):
         keep, superseded = split_latest([old, new, other])
         self.assertEqual(keep, [new, other])
         self.assertEqual(superseded, [old])
+
+
+class ReadTracksTests(unittest.TestCase):
+    def test_reads_csv_with_youtube_video_id_and_singular_artist_columns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "playlist.csv"
+            path.write_text(
+                "Title,Artist,Album,YouTube Video ID\n"
+                '"Message In A Bottle","The Police","",WMl1xKJeuuQ\n'
+                '"A Sky Full of Stars","","",KWuyx6yZ21U\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                read_tracks(path),
+                [
+                    Track("WMl1xKJeuuQ", "Message In A Bottle", "The Police"),
+                    Track("KWuyx6yZ21U", "A Sky Full of Stars", ""),
+                ],
+            )
+
+    def test_reads_extended_m3u_titles_and_youtube_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "playlist.m3u"
+            path.write_text(
+                "#EXTM3U\n"
+                "#EXTINF:-1,The Police - Message In A Bottle\n"
+                "https://youtube.com/watch?v=WMl1xKJeuuQ\n"
+                "#EXTINF:268, - A Sky Full of Stars\n"
+                "https://youtube.com/watch?v=KWuyx6yZ21U\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                read_tracks(path),
+                [
+                    Track("WMl1xKJeuuQ", "Message In A Bottle", "The Police"),
+                    Track("KWuyx6yZ21U", "A Sky Full of Stars", ""),
+                ],
+            )
 
 
 class SyncTests(unittest.TestCase):
@@ -220,6 +258,22 @@ class ConverterTests(unittest.TestCase):
         self.assertTrue((self.inbox / "archived" / old.name).exists())
         self.assertTrue((self.inbox / "processed" / new.name).exists())
         self.assertEqual(len(self.downloaded), 3)
+
+    def test_tick_imports_and_archives_m3u_playlist(self):
+        path = self.inbox / "rock.m3u"
+        path.write_text(
+            "#EXTM3U\n"
+            "#EXTINF:-1,The Police - Message In A Bottle\n"
+            "https://youtube.com/watch?v=WMl1xKJeuuQ\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(self.converter.tick(), 5.0)
+        self.converter.tick()
+        self.assertEqual(self.downloaded, ["WMl1xKJeuuQ"])
+        self.assertTrue((self.inbox / "processed" / path.name).exists())
+        self.assertEqual(
+            load_manifest(self.music / "rock")[0]["title"], "Message In A Bottle"
+        )
 
 
 if __name__ == "__main__":

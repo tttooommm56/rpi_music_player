@@ -13,8 +13,9 @@ from typing import Callable
 
 from converter.inbox import (
     InboxFile,
+    PLAYLIST_SUFFIXES,
     StabilityTracker,
-    list_csv,
+    list_playlists,
     playlist_name,
     split_latest,
 )
@@ -103,10 +104,10 @@ class Converter:
 
     def tick(self) -> float:
         """Une scrutation de l'inbox. Retourne le délai avant la suivante."""
-        stable = self._tracker.update(list_csv(self.inbox))
+        stable = self._tracker.update(list_playlists(self.inbox))
         ready, superseded = split_latest(stable)
         for item in superseded:
-            log.info("converter: %s remplacé par un CSV plus récent, archivé", item.path.name)
+            log.info("converter: %s remplacé par une playlist plus récente, archivé", item.path.name)
             self._move(item.path, self.inbox / "archived")
         if not ready:
             if self.status.get("state") == WAITING_NETWORK:
@@ -134,7 +135,7 @@ class Converter:
         finally:
             self._set_status(IDLE)
 
-    # --- traitement d'un CSV --------------------------------------------------
+    # --- traitement d'une playlist --------------------------------------------
 
     def process(self, item: InboxFile) -> str:
         path = item.path
@@ -228,7 +229,7 @@ class Converter:
         return dest
 
     def _reject(self, path: Path, name: str, exc: Exception) -> str:
-        log.warning("converter: CSV invalide %s : %s", path.name, exc)
+        log.warning("converter: playlist invalide %s : %s", path.name, exc)
         errors = self.inbox / "errors"
         moved = self._move(path, errors)
         moved.with_name(moved.name + ".log").write_text(f"{exc}\n", encoding="utf-8")
@@ -236,9 +237,10 @@ class Converter:
         return REJECTED
 
     def _archive_processed(self, path: Path, name: str) -> None:
-        """Déplace le CSV dans `processed/` en ne gardant que le dernier par playlist."""
+        """Déplace la playlist dans `processed/` en ne gardant que la dernière."""
         processed = self.inbox / "processed"
         moved = self._move(path, processed)
-        for other in processed.glob("*.csv"):
-            if other != moved and playlist_name(other) == name:
-                other.unlink(missing_ok=True)
+        for suffix in PLAYLIST_SUFFIXES:
+            for other in processed.glob(f"*{suffix}"):
+                if other != moved and playlist_name(other) == name:
+                    other.unlink(missing_ok=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Télécharge en MP3 les entrées YouTube d'une playlist CSV."""
+"""Télécharge en MP3 les entrées YouTube d'une playlist CSV ou M3U."""
 
 import argparse
 import csv
@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 
 @dataclass(frozen=True)
@@ -22,32 +23,116 @@ class Track:
         return f"https://www.youtube.com/watch?v={self.media_id}"
 
 
-def read_tracks(path: Path) -> list[Track]:
+def _read_csv_tracks(path: Path) -> list[Track]:
     tracks = []
     seen = set()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
-        if not reader.fieldnames or "MediaId" not in reader.fieldnames:
-            raise ValueError("Le CSV doit contenir une colonne MediaId.")
+        if not reader.fieldnames:
+            raise ValueError("Le CSV ne contient pas d'en-tête.")
+        media_id_column = (
+            "MediaId" if "MediaId" in reader.fieldnames
+            else "YouTube Video ID" if "YouTube Video ID" in reader.fieldnames
+            else None
+        )
+        if media_id_column is None:
+            raise ValueError(
+                "Le CSV doit contenir une colonne MediaId ou YouTube Video ID."
+            )
+        title_column = "Title"
+        artists_column = (
+            "Artists" if "Artists" in reader.fieldnames
+            else "Artist" if "Artist" in reader.fieldnames
+            else "Artists"
+        )
         for row in reader:
-            media_id = (row.get("MediaId") or "").strip()
+            media_id = (row.get(media_id_column) or "").strip()
             if not re.fullmatch(r"[A-Za-z0-9_-]{11}", media_id):
                 raise ValueError(
-                    f"Ligne {reader.line_num} : MediaId YouTube invalide "
+                    f"Ligne {reader.line_num} : identifiant YouTube invalide "
                     f"({media_id!r})."
                 )
             if media_id not in seen:
                 tracks.append(
                     Track(
                         media_id,
-                        (row.get("Title") or "").strip() or media_id,
-                        (row.get("Artists") or "").strip(),
+                        (row.get(title_column) or "").strip() or media_id,
+                        (row.get(artists_column) or "").strip(),
                     )
                 )
                 seen.add(media_id)
     if not tracks:
         raise ValueError("Le CSV ne contient aucun morceau.")
     return tracks
+
+
+def _youtube_media_id(url: str) -> str | None:
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https"):
+        return None
+    host = (parsed.hostname or "").lower()
+    if host == "youtu.be":
+        media_id = parsed.path.strip("/").split("/", 1)[0]
+    elif host in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}:
+        if parsed.path == "/watch":
+            media_id = parse_qs(parsed.query).get("v", [""])[0]
+        elif parsed.path.startswith(("/embed/", "/shorts/")):
+            media_id = parsed.path.split("/", 2)[2]
+        else:
+            return None
+    else:
+        return None
+    return media_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", media_id) else None
+
+
+def _read_m3u_tracks(path: Path) -> list[Track]:
+    tracks = []
+    seen = set()
+    pending_info = ""
+    with path.open(encoding="utf-8-sig") as stream:
+        for line_number, raw_line in enumerate(stream, start=1):
+            line = raw_line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                if line.startswith("#EXTINF:"):
+                    _, separator, info = line.partition(",")
+                    pending_info = info.strip() if separator else ""
+                continue
+
+            media_id = _youtube_media_id(line)
+            if media_id is None:
+                raise ValueError(
+                    f"Ligne {line_number} : URL YouTube invalide ({line!r})."
+                )
+            if pending_info.startswith("- "):
+                title, artists = pending_info[2:], ""
+            else:
+                artists, separator, title = pending_info.partition(" - ")
+            if not pending_info.startswith("- ") and not separator:
+                title, artists = pending_info, ""
+            track = Track(
+                media_id,
+                title.strip() or media_id,
+                artists.strip(),
+            )
+            if media_id not in seen:
+                tracks.append(track)
+                seen.add(media_id)
+            pending_info = ""
+    if not tracks:
+        raise ValueError("La playlist M3U ne contient aucun morceau.")
+    return tracks
+
+
+def read_tracks(path: Path) -> list[Track]:
+    """Lit les morceaux d'une playlist CSV ou M3U."""
+    suffix = path.suffix.lower()
+    if suffix == ".m3u":
+        return _read_m3u_tracks(path)
+    if suffix == ".csv":
+        return _read_csv_tracks(path)
+    raise ValueError("Le fichier doit être au format CSV ou M3U.")
 
 
 def filename_template_value(value: str) -> str:
@@ -115,10 +200,10 @@ def download_track(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv_file", type=Path, help="Playlist CSV avec colonne MediaId")
+    parser.add_argument("playlist_file", type=Path, help="Playlist au format CSV ou M3U")
     parser.add_argument(
         "-o", "--output", type=Path,
-        help="Dossier cible (par défaut : nom du CSV sans extension)",
+        help="Dossier cible (par défaut : nom du fichier sans extension)",
     )
     parser.add_argument(
         "--bitrate", choices=("128", "192", "256", "320"), default="192",
@@ -130,9 +215,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.output is None:
-        args.output = default_output_dir(args.csv_file)
+        args.output = default_output_dir(args.playlist_file)
     try:
-        tracks = read_tracks(args.csv_file)
+        tracks = read_tracks(args.playlist_file)
     except (OSError, UnicodeError, csv.Error, ValueError) as error:
         print(f"Erreur de lecture : {error}", file=sys.stderr)
         return 1

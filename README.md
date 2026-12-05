@@ -7,8 +7,8 @@ pour un enfant.
 
 ## Fonctionnement
 
-1. Une playlist est exportée depuis RiPlay au format CSV.
-2. Le CSV est copié par SFTP dans le dossier `inbox` du Pi.
+1. Une playlist est exportée au format CSV ou M3U.
+2. Le fichier est copié par SFTP dans le dossier `inbox` du Pi.
 3. Le service `musicconverter` détecte le fichier, télécharge les morceaux
    (`yt-dlp`) et les convertit en MP3 dans `music/<playlist>/`. L'écran affiche
    la progression.
@@ -25,7 +25,7 @@ les restrictions d'accès.
 rpi_music_player/
 ├── player/       # application lecteur (service musicplayer) : affichage, tactile, boutons, audio
 ├── converter/    # service de conversion (service musicconverter)
-│   └── playlist_to_mp3.py   # lecture du CSV et téléchargement/conversion d'un morceau
+│   └── playlist_to_mp3.py   # lecture des playlists et conversion des morceaux
 ├── deploy/       # unités systemd, règle polkit, script d'installation
 ├── specs/        # spécifications des fonctionnalités (F01 à F13)
 ├── tests/        # tests unitaires (sans matériel)
@@ -72,16 +72,17 @@ journalctl -u musicplayer -u musicconverter -f
 ## Envoyer une playlist depuis Material Files
 
 Ajouter un serveur SFTP : hôte = adresse du Pi, utilisateur `pi`, dossier
-`/home/pi/inbox`. Copier le CSV exporté de RiPlay dans ce dossier : la conversion
+`/home/pi/inbox`. Copier le fichier CSV ou M3U dans ce dossier : la conversion
 démarre seule et la playlist apparaît sur l'écran une fois les morceaux prêts.
 
 ## Service de conversion (`musicconverter`)
 
 `python3 -m converter [--config config.toml]` surveille `paths.inbox`, convertit
-chaque CSV stable en MP3 dans `paths.music/<playlist>/` et synchronise la playlist
-(ajouts, suppressions, manifeste `.tracks.json`). Le statut est écrit dans
-`state_dir/converter.json`. Les CSV invalides sont déplacés dans `inbox/errors/`,
-les CSV traités dans `inbox/processed/`. Les fonctions `read_tracks()` et
+chaque playlist CSV ou M3U stable en MP3 dans `paths.music/<playlist>/` et
+synchronise la playlist (ajouts, suppressions, manifeste `.tracks.json`). Le
+statut est écrit dans `state_dir/converter.json`. Les fichiers invalides sont
+déplacés dans `inbox/errors/`, les fichiers traités dans `inbox/processed/`. Les
+fonctions `read_tracks()` et
 `download_track()` de `converter/playlist_to_mp3.py` sont réutilisées par le service.
 
 ## Calibration du tactile
@@ -105,9 +106,9 @@ Après modification : `sudo systemctl restart musicplayer`.
 Le module de conversion peut aussi s'utiliser seul, sur un poste de
 développement, sans le service. Il nécessite `python3`, `yt-dlp`, `ffmpeg` et
 `ffprobe` dans le `PATH` (Debian/Ubuntu : `sudo apt install python3 ffmpeg pipx`,
-`pipx install yt-dlp`, `pipx ensurepath`). Il traite les exports CSV contenant des
-identifiants YouTube dans `MediaId` ; les colonnes `Title` et `Artists` servent à
-afficher la progression, les autres sont ignorées.
+`pipx install yt-dlp`, `pipx ensurepath`). Il traite les exports CSV avec les
+colonnes `MediaId` ou `YouTube Video ID`, ou les playlists M3U avec des URL
+YouTube. Les titres et artistes servent à afficher la progression.
 
 Depuis la racine du dépôt, vérifier la playlist sans accès réseau :
 
@@ -127,18 +128,19 @@ Choisir un dossier et un débit :
 python3 -m converter.playlist_to_mp3 RMPlaylist_toto_20261112135413.csv -o musique --bitrate 320
 ```
 
-Les fichiers sont placés par défaut dans un dossier portant le nom de la
-playlist extrait du CSV (par exemple, `RMPlaylist_MaPlayliste_99999999999999.csv`
-crée le dossier `MaPlayliste`), avec le titre YouTube et l'artiste indiqué
-dans le CSV entre crochets. Si l'artiste est absent, seul le titre est utilisé.
+Les fichiers sont placés par défaut dans un dossier portant le nom du fichier
+sans extension (pour un CSV `RMPlaylist_MaPlayliste_99999999999999.csv`, le
+dossier créé est `MaPlayliste`), avec le titre YouTube et l'artiste entre
+crochets. Si l'artiste est absent, seul le titre est utilisé.
 L'option `-o` permet de choisir un autre dossier. Les métadonnées disponibles
 sont intégrées.
 Un débit supérieur n'améliore pas la qualité de la source.
 
 Le CSV doit être encodé en UTF-8 (avec ou sans BOM), séparé par des virgules.
-Les titres contenant des virgules doivent être entre guillemets.
-Les identifiants invalides sont signalés avant tout téléchargement ;
-les doublons sont traités une seule fois.
+Les titres contenant des virgules doivent être entre guillemets. Dans les M3U,
+les URL YouTube suivent les lignes `#EXTINF` (titre au format `Artiste - Titre`).
+Les identifiants invalides sont signalés avant tout téléchargement ; les doublons
+sont traités une seule fois.
 
 Relancer la même commande reprend les téléchargements : l'historique
 `.downloaded.txt` dans le dossier cible évite de retraiter les morceaux terminés.

@@ -11,6 +11,7 @@ _FILENAME_RE = re.compile(r"RMPlaylist_(.+)_(\d{14})")
 _FORBIDDEN_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 MAX_NAME_LENGTH = 100
 STABLE_SCANS = 2
+PLAYLIST_SUFFIXES = frozenset({".csv", ".m3u"})
 
 
 @dataclass(frozen=True)
@@ -76,15 +77,15 @@ def split_latest(
     return keep, superseded
 
 
-def list_csv(inbox: Path) -> list[InboxFile]:
-    """CSV directement présents dans `inbox` (sous-dossiers et fichiers cachés ignorés)."""
+def list_playlists(inbox: Path) -> list[InboxFile]:
+    """Playlists CSV et M3U directement présentes dans `inbox`."""
     items = []
     try:
         entries = list(inbox.iterdir())
     except OSError:
         return []
     for entry in entries:
-        if entry.name.startswith(".") or entry.suffix.lower() != ".csv":
+        if entry.name.startswith(".") or entry.suffix.lower() not in PLAYLIST_SUFFIXES:
             continue
         try:
             if not entry.is_file():

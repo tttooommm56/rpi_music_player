@@ -6,7 +6,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from converter.inbox import playlist_name
+from converter.inbox import PLAYLIST_SUFFIXES, playlist_name
 
 log = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ DELETING_NAME = ".deleting"  # même valeur que converter.sync.DELETING_NAME
 
 
 def delete_playlist(music_dir: str | Path, inbox_dir: str | Path, name: str) -> None:
-    """Supprime `music/<name>` puis son CSV archivé. Lève OSError en cas d'échec.
+    """Supprime `music/<name>` puis sa playlist archivée. Lève OSError en cas d'échec.
 
     Le marqueur `.deleting` est posé en premier : le convertisseur cesse alors de traiter
     la playlist. Le CSV encore en attente dans l'inbox n'est pas touché.
@@ -25,12 +25,15 @@ def delete_playlist(music_dir: str | Path, inbox_dir: str | Path, name: str) -> 
         shutil.rmtree(folder)
     processed = Path(inbox_dir) / "processed"
     try:
-        archived = list(processed.glob("*.csv"))
+        archived = [
+            path for suffix in PLAYLIST_SUFFIXES
+            for path in processed.glob(f"*{suffix}")
+        ]
     except OSError:
         archived = []
-    for csv_file in archived:
-        if playlist_name(csv_file) == name:
-            csv_file.unlink(missing_ok=True)
+    for playlist_file in archived:
+        if playlist_name(playlist_file) == name:
+            playlist_file.unlink(missing_ok=True)
 
 
 def finish_pending_deletions(music_dir: str | Path, inbox_dir: str | Path) -> list[str]:
