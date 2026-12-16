@@ -7,9 +7,9 @@ pour un enfant.
 
 ## Aperçu
 
-![Écran d'accueil du lecteur avec des playlists de démonstration](docs/screenshots/interface.png)
+![Écran d'accueil du lecteur avec des playlists de démonstration](docs/screenshots/playlists.png)
 
-![Écran de lecture d'un morceau avec progression et commandes](docs/screenshots/lecture.png)
+![Écran de lecture d'un morceau avec progression et commandes](docs/screenshots/player.png)
 
 ## Fonctionnement
 
