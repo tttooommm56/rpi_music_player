@@ -182,4 +182,4 @@ python3 -B -m unittest -v
 
 ## Spécifications
 
-Le détail de chaque fonctionnalité (F01 à F13) est dans [specs/](specs/README.md).
+Le détail de chaque fonctionnalité (F01 à F13) est dans [docs/specs/](docs/specs/README.md).
