@@ -5,6 +5,12 @@ avec un écran tactile SPI ILI9341 de 2,4" (240×320), un tactile XPT2046 et tro
 boutons physiques K1, K2 et K3. L'interface est entièrement en français et conçue
 pour un enfant.
 
+## Aperçu
+
+![Écran d'accueil du lecteur avec des playlists de démonstration](docs/screenshots/interface.png)
+
+![Écran de lecture d'un morceau avec progression et commandes](docs/screenshots/lecture.png)
+
 ## Fonctionnement
 
 1. Une playlist est exportée au format CSV ou M3U.
