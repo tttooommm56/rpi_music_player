@@ -1,5 +1,8 @@
 # Lecteur de musique Raspberry Pi
 
+> [!NOTE]
+> Ce projet a été généré avec l'aide de l'IA, notamment GitHub Copilot.
+
 Lecteur MP3 autonome pour Raspberry Pi 3A+ (Raspberry Pi OS Lite Trixie 32 bits),
 avec un écran tactile SPI ILI9341 de 2,4" (240×320), un tactile XPT2046 et trois
 boutons physiques K1, K2 et K3. L'interface est entièrement en français et conçue
